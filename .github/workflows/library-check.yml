@@ -1,0 +1,54 @@
+# Copy to .github/workflows/library-check.yml in the repo. See the README of
+# lime-media/lime-media-library-check. Change `mode` to enforce when the repo
+# is ready to block merges on REPLACE.
+#
+# If you make "Library check" a required status check, delete the `paths:`
+# block: GitHub leaves a required check pending forever on PRs it skips.
+#
+# The schedule runs the monthly library review of this repo's open pull
+# requests (one comment on each). Keep the cron line as it is: the countdown
+# on pull requests and the central review in lime-media-library-check assume
+# this time. Run it now from the Actions tab with "Run workflow".
+name: Library check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/npm-shrinkwrap.json"
+      - "**/yarn.lock"
+      - "**/pnpm-lock.yaml"
+      - "**/requirements*.txt"
+      - "**/Gemfile"
+      - "**/Gemfile.lock"
+      - "**/build.gradle"
+      - "**/build.gradle.kts"
+      - "**/gradle.properties"
+  schedule:
+    - cron: "17 5 1 * *" # monthly library review of open pull requests: the 1st, 05:17 UTC
+  workflow_dispatch:
+
+jobs:
+  library-check:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    uses: lime-media/lime-media-library-check/.github/workflows/library-check.yml@main
+    with:
+      mode: report # report | enforce
+      block_needs_changes: false
+    # Only these secrets reach the shared workflow. Normal pull requests read
+    # the organization's Actions secrets, Dependabot pull requests its
+    # Dependabot secrets; the names differ, so all five are passed and the
+    # shared workflow uses whichever of each pair is set.
+    secrets:
+      LIBRARY_CHECK: ${{ secrets.LIBRARY_CHECK }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      APP_ID: ${{ secrets.APP_ID }}
+      PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+      LIBRARY_CHECK_APP_PRIVATE_KEY: ${{ secrets.LIBRARY_CHECK_APP_PRIVATE_KEY }}
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
